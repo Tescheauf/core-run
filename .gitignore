@@ -1,0 +1,22 @@
+# dependencies and caches
+node_modules/
+.npm-cache/
+
+# secrets and machine-specific configuration
+.env
+.env.*
+.vscode/settings.json
+.vscode/*.local.json
+
+# generated single-file build of the game (not the source, not the published site)
+CoreRun.html
+
+# Week 05 group report: it contains registered names and student IDs, so it stays private
+W05_GroupID.md
+
+# large media, logs and OS leftovers
+*.mp4
+*.log
+Thumbs.db
+desktop.ini
+.DS_Store
