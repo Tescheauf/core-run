@@ -68,16 +68,19 @@ Port already in use: `$env:PORT=8123; node serve.mjs` (PowerShell) or
 ## 5. How the site is published
 
 - Host: **GitHub Pages**, one shared site for the whole group. Teammates do not deploy their forks.
-- Deployment: GitHub Actions workflow [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml),
-  triggered by every push to `main`. Two jobs:
-  - `check` — `node --check` on every ES module, then verify that every local file referenced by
-    `index.html` (`./styles.css`, `./vendor/three.module.js`, …) exists in the repository.
-  - `deploy` — stage the static files into `_site`, upload them as the Pages artifact and deploy.
-- No build step and no backend: the staged files *are* the site. Three.js is vendored in
+- Source: **branch `main`, folder `/` (root)**, set once in Settings → Pages. The files in this
+  repository are the published files: no build step, no backend. Three.js is vendored in
   `vendor/`, and every link in `index.html` is relative, so the game also works under the
   `/core-run/` sub-path of a project page.
+- Deployment: every push to `main` triggers GitHub's generated `pages build and deployment`
+  workflow, which packages the branch and deploys it. That run is the deployment record.
+- Checks: a separate GitHub Actions workflow [`.github/workflows/checks.yml`](.github/workflows/checks.yml)
+  runs on every push and pull request — `node --check` on every ES module, then a check that every
+  local file referenced by `index.html` (`./styles.css`, `./vendor/three.module.js`, …) exists.
 - `.nojekyll` is committed so the files are served as they are, without Jekyll processing.
 - Local preview and the live site use the same files; only the URL prefix differs.
+- Publishing a change: push or merge into `main`; Pages rebuilds automatically and the run appears
+  under **Actions → pages build and deployment**.
 
 ## 6. Known limits
 
@@ -93,18 +96,22 @@ Port already in use: `$env:PORT=8123; node serve.mjs` (PowerShell) or
 
 ## 7. CI/CD: what this pipeline does and does not check
 
-What runs automatically on every push to `main`:
+Two separate things happen on a push to `main`:
 
-1. trigger — the push itself (no schedule, no manual approval);
-2. `check` job — JavaScript syntax check of all modules + asset-reference check (see §5);
-3. `deploy` job — stage files, upload the Pages artifact, deploy; the run shows the deployed URL;
-4. result — a green run means the files were published, nothing more.
+1. **CI** — the `Checks` workflow (`checks.yml`) starts on the push: JavaScript syntax check of
+   every module, then the asset-reference check. Result: pass or fail on the commit itself.
+2. **CD** — Pages' generated `pages build and deployment` workflow starts on the same push:
+   it packages the branch contents and deploys them to the live URL. Result: the site is updated.
+3. A green deployment only means the files were published. The two workflows are independent: a
+   successful deployment would still happen even if a runtime error existed, and a failing check
+   does not stop deployment, because Pages publishes from the branch, not from the workflow.
 
-What it does **not** check: whether the deployed page actually loads in a browser. A runtime error
-(canvas, WebGL, audio) would not be caught at all, and a green run would still look like success.
-A useful missing check would be a post-deploy smoke test that requests the live URL and asserts
-that `index.html`, `vendor/three.module.js` and `src/main.js` all return 200 and that the page
-contains the game canvas. Deployment success alone does not prove correct gameplay.
+What nothing checks: whether the deployed page actually loads in a browser. A runtime error
+(canvas, WebGL, audio) is invisible to both workflows, and a missing module is only caught if
+`index.html` references it. A useful missing check would be a post-deploy smoke test that
+requests the live URL and asserts that `index.html`, `vendor/three.module.js` and `src/main.js`
+all return 200 and that the page contains the game canvas. Deployment success alone does not
+prove correct gameplay.
 
 The group's own record of the deployment run it inspected (run link, source commit, what was
 automatic and what was manual) is in the submitted Week 07 group report.

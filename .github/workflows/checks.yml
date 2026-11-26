@@ -1,0 +1,44 @@
+name: Checks
+
+# Continuous Integration only: every push and every pull request runs these checks.
+# Deployment is done by GitHub Pages from branch `main` (Settings -> Pages), so the
+# published site and the checked source are the same commit.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Syntax-check every ES module
+        run: |
+          set -e
+          for f in src/*.js serve.mjs; do
+            echo "node --check $f"
+            node --check "$f"
+          done
+
+      - name: Check every local asset referenced by index.html exists
+        run: |
+          set -e
+          missing=0
+          refs=$(grep -oE '\./[A-Za-z0-9_./-]+\.(js|css|png|svg|json)' index.html | sort -u)
+          echo "referenced files:"
+          echo "$refs"
+          for p in $refs; do
+            if [ ! -e "$p" ]; then
+              echo "::error file=index.html::referenced file is missing: $p"
+              missing=1
+            fi
+          done
+          exit $missing
