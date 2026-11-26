@@ -1,0 +1,81 @@
+name: Deploy to GitHub Pages
+
+# Trigger: every push to main (this is what "Continuous Deployment" means here)
+# Manual run is also possible from the Actions tab.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Syntax-check every ES module
+        run: |
+          set -e
+          for f in src/*.js serve.mjs; do
+            echo "node --check $f"
+            node --check "$f"
+          done
+
+      - name: Check every local asset referenced by index.html exists
+        run: |
+          set -e
+          missing=0
+          refs=$(grep -oE '\./[A-Za-z0-9_./-]+\.(js|css|png|svg|json)' index.html | sort -u)
+          echo "referenced files:"
+          echo "$refs"
+          for p in $refs; do
+            if [ ! -e "$p" ]; then
+              echo "::error file=index.html::referenced file is missing: $p"
+              missing=1
+            fi
+          done
+          exit $missing
+
+  deploy:
+    name: deploy
+    needs: check
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure Pages (creates the Pages site if it does not exist yet)
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Stage the static site
+        run: |
+          set -e
+          mkdir -p _site
+          cp -r index.html styles.css src vendor .nojekyll _site/
+          echo "staged files:"
+          find _site -type f | sort
+
+      - name: Upload the site as a Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
